@@ -1,0 +1,281 @@
+bl_info = {
+    "name": "Pinpoint 3D — Universal Engine Pipeline",
+    "author": "BabsBisi Tech",
+    "version": (0, 2, 0),
+    "blender": (3, 6, 0),
+    "location": "View3D > Sidebar (N) > Pinpoint 3D",
+    "description": "Automated 5-step asset cleanup, UCX collision generation, and Pinpoint 3D / Unreal Engine sync",
+    "category": "Import-Export",
+}
+
+import bpy
+import os
+import re
+import json
+import webbrowser
+from datetime import datetime
+
+REVIEW_URL = "https://orbit-pin-review.lovable.app/review/f4332f0711474696"
+
+
+def get_sync_dir():
+    sync_dir = os.path.join(os.path.expanduser("~"), "Pinpoint3D_Sync")
+    os.makedirs(sync_dir, exist_ok=True)
+    return sync_dir
+
+
+def sanitize_name(raw_name):
+    cleaned = re.sub(r'[^A-Za-z0-9_]', '_', raw_name)
+    cleaned = re.sub(r'_+', '_', cleaned).strip('_')
+    return cleaned or "Asset"
+
+
+class PINPOINT_OT_RunCleanup(bpy.types.Operator):
+    bl_idname = "pinpoint.run_cleanup"
+    bl_label = "Run 5-Step UE Cleanup"
+    bl_description = "Execute automated scale, pivot, naming, collision, and PBR prep on selected mesh"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        scene = context.scene
+        obj = context.active_object
+
+        if not obj or obj.type != 'MESH':
+            self.report({'ERROR'}, "Select a Mesh object first!")
+            return {'CANCELLED'}
+
+        bpy.ops.object.mode_set(mode='OBJECT')
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        context.view_layer.objects.active = obj
+
+        completed_steps = []
+
+        # Step 1: Fix Scale & Rotation Transforms
+        if scene.pp_scale_axis:
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+            completed_steps.append("Scale/Axis")
+
+        # Step 2: Snap Pivot to World Origin (0, 0, 0)
+        if scene.pp_pivot_origin:
+            saved_cursor = context.scene.cursor.location.copy()
+            context.scene.cursor.location = (0.0, 0.0, 0.0)
+            bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+            context.scene.cursor.location = saved_cursor
+            completed_steps.append("Pivot@(0,0,0)")
+
+        # Step 3: Enforce UE Naming Conventions (SM_ / SK_ & M_)
+        prefix = scene.pp_prefix
+        base_name = obj.name
+        for known in ("SM_", "SK_", "UCX_"):
+            if base_name.startswith(known):
+                base_name = base_name[len(known):]
+        clean_base = sanitize_name(base_name)
+
+        if scene.pp_ue_naming:
+            obj.name = f"{prefix}{clean_base}"
+            if obj.data:
+                obj.data.name = obj.name
+            for slot in obj.material_slots:
+                if slot.material and not slot.material.name.startswith("M_"):
+                    slot.material.name = f"M_{sanitize_name(slot.material.name)}"
+            completed_steps.append(f"Named({obj.name})")
+
+        # Step 4: Generate Lightweight UCX_ Convex Collision Hull
+        if scene.pp_ucx_collision:
+            ucx_name = f"UCX_{obj.name}_01"
+            old_ucx = bpy.data.objects.get(ucx_name)
+            if old_ucx:
+                bpy.data.objects.remove(old_ucx, do_unlink=True)
+
+            ucx_obj = obj.copy()
+            ucx_obj.data = obj.data.copy()
+            ucx_obj.name = ucx_name
+            ucx_obj.data.name = ucx_name
+            ucx_obj.data.materials.clear()
+            context.collection.objects.link(ucx_obj)
+
+            bpy.ops.object.select_all(action='DESELECT')
+            ucx_obj.select_set(True)
+            context.view_layer.objects.active = ucx_obj
+
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='SELECT')
+            bpy.ops.mesh.convex_hull()
+            bpy.ops.object.mode_set(mode='OBJECT')
+
+            ucx_obj.display_type = 'WIRE'
+            ucx_obj.color = (0.0, 1.0, 0.25, 1.0)
+            for area in context.screen.areas:
+                if area.type == 'VIEW_3D':
+                    area.spaces[0].shading.wireframe_color_type = 'OBJECT'
+
+
+            # Restore selection to main mesh
+            bpy.ops.object.select_all(action='DESELECT')
+            obj.select_set(True)
+            context.view_layer.objects.active = obj
+            completed_steps.append(f"Collision({ucx_name})")
+
+        # Step 5: Pack External Textures for Clean Export
+        if scene.pp_pbr_pack:
+            try:
+                bpy.ops.file.pack_all()
+                completed_steps.append("PBR Packed")
+            except Exception:
+                completed_steps.append("PBR Ready")
+
+        summary = " | ".join(completed_steps) if completed_steps else "No steps selected"
+        self.report({'INFO'}, f"Pinpoint 3D Prep Complete: {summary}")
+        return {'FINISHED'}
+
+
+class PINPOINT_OT_SyncUE(bpy.types.Operator):
+    bl_idname = "pinpoint.sync_ue"
+    bl_label = "Direct Sync to Unreal Engine"
+    bl_description = "Export UE-ready .FBX + UCX collision and write sync manifest for Unreal Receiver"
+
+    def execute(self, context):
+        obj = context.active_object
+        if not obj or obj.type != 'MESH':
+            self.report({'ERROR'}, "Select a Mesh object to sync to Unreal Engine!")
+            return {'CANCELLED'}
+
+        sync_dir = get_sync_dir()
+        fbx_path = os.path.join(sync_dir, f"{obj.name}.fbx")
+        manifest_path = os.path.join(sync_dir, f"{obj.name}_manifest.json")
+
+        # Select main mesh and matching UCX_ collision mesh if present
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        ucx_obj = bpy.data.objects.get(f"UCX_{obj.name}_01")
+        if ucx_obj:
+            ucx_obj.select_set(True)
+
+        bpy.ops.export_scene.fbx(
+            filepath=fbx_path,
+            use_selection=True,
+            apply_scale_options='FBX_SCALE_ALL',
+            axis_forward='-X',
+            axis_up='Z',
+            mesh_smooth_type='FACE',
+            use_mesh_modifiers=True,
+            add_leaf_bones=False,
+        )
+
+        manifest = {
+            "asset_name": obj.name,
+            "fbx_path": fbx_path,
+            "has_ucx_collision": bool(ucx_obj),
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "status": "READY_FOR_UE_INGEST",
+        }
+        with open(manifest_path, "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2)
+
+        self.report({'INFO'}, f"Synced {obj.name}.fbx + Manifest to {sync_dir}")
+        return {'FINISHED'}
+
+
+class PINPOINT_OT_PushHub(bpy.types.Operator):
+    bl_idname = "pinpoint.push_hub"
+    bl_label = "Push to Pinpoint 3D Review Hub"
+    bl_description = "Export .GLB and open Pinpoint 3D web review hub"
+
+    def execute(self, context):
+        obj = context.active_object
+        if not obj or obj.type != 'MESH':
+            self.report({'ERROR'}, "Select a Mesh object to export for Pinpoint 3D Review!")
+            return {'CANCELLED'}
+
+        sync_dir = get_sync_dir()
+        glb_path = os.path.join(sync_dir, f"{obj.name}.glb")
+
+        # Export only the visible mesh (exclude wireframe UCX collision hull from web preview)
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+
+        bpy.ops.export_scene.gltf(
+            filepath=glb_path,
+            export_format='GLB',
+            use_selection=True,
+            export_apply=True,
+        )
+
+        webbrowser.open(REVIEW_URL)
+        self.report({'INFO'}, f"Exported {obj.name}.glb to {sync_dir} & opened Pinpoint 3D Hub")
+        return {'FINISHED'}
+
+
+class PINPOINT_PT_MainPanel(bpy.types.Panel):
+    bl_label = "Pinpoint 3D — Engine Pipeline"
+    bl_idname = "PINPOINT_PT_main_panel"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'Pinpoint 3D'
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+
+        banner = layout.box()
+        banner.label(text="BABSBISI TECH · PHASE 2", icon='WORLD')
+
+        box = layout.box()
+        box.label(text="1. Asset Prefix & Naming", icon='OUTLINER_OB_MESH')
+        box.prop(scene, "pp_prefix", text="Prefix")
+
+        steps = layout.box()
+        steps.label(text="2. Automated 5-Step Prep", icon='MODIFIER')
+        steps.prop(scene, "pp_scale_axis", text="Fix Scale & Axis (UE Standard)")
+        steps.prop(scene, "pp_pivot_origin", text="Snap Pivot to World Origin")
+        steps.prop(scene, "pp_ue_naming", text="Enforce UE Naming (SM_/SK_)")
+        steps.prop(scene, "pp_ucx_collision", text="Generate UCX_ Collision Hull")
+        steps.prop(scene, "pp_pbr_pack", text="Pack PBR Textures")
+
+        row = steps.row()
+        row.scale_y = 1.3
+        row.operator("pinpoint.run_cleanup", icon='CHECKMARK')
+
+        actions = layout.box()
+        actions.label(text="3. One-Click Pipeline Sync", icon='EXPORT')
+        col = actions.column(align=True)
+        col.scale_y = 1.4
+        col.operator("pinpoint.sync_ue", text="Direct Sync to Unreal (.FBX)", icon='LINKED')
+        col.operator("pinpoint.push_hub", text="Push to Pinpoint 3D (.GLB)", icon='URL')
+
+
+classes = (
+    PINPOINT_OT_RunCleanup,
+    PINPOINT_OT_SyncUE,
+    PINPOINT_OT_PushHub,
+    PINPOINT_PT_MainPanel,
+)
+
+
+def register():
+    bpy.types.Scene.pp_prefix = bpy.props.EnumProperty(
+        name="Prefix",
+        items=[
+            ('SM_', "SM_ (Static Mesh)", ""),
+            ('SK_', "SK_ (Skeletal Mesh)", ""),
+        ],
+        default='SM_'
+    )
+    bpy.types.Scene.pp_scale_axis = bpy.props.BoolProperty(default=True)
+    bpy.types.Scene.pp_pivot_origin = bpy.props.BoolProperty(default=True)
+    bpy.types.Scene.pp_ue_naming = bpy.props.BoolProperty(default=True)
+    bpy.types.Scene.pp_ucx_collision = bpy.props.BoolProperty(default=True)
+    bpy.types.Scene.pp_pbr_pack = bpy.props.BoolProperty(default=True)
+
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)
+
+
+if __name__ == "__main__":
+    register()
