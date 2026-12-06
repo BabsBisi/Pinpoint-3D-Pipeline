@@ -155,13 +155,15 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
         bpy.ops.export_scene.fbx(
             filepath=fbx_path,
             use_selection=True,
-            apply_scale_options='FBX_SCALE_ALL',
+            global_scale=100.0,
+            apply_scale_options='FBX_SCALE_NONE',
             axis_forward='-X',
             axis_up='Z',
             mesh_smooth_type='FACE',
             use_mesh_modifiers=True,
             add_leaf_bones=False,
         )
+
 
         manifest = {
             "asset_name": obj.name,
