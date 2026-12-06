@@ -47,7 +47,7 @@ def import_or_hot_reload_fbx(asset_name, fbx_path, has_ucx=True):
 
     # Configure Static Mesh + UCX_ collision ingestion
     options.static_mesh_import_data.import_uniform_scale = 1.0
-    options.static_mesh_import_data.combine_meshes = True
+    options.static_mesh_import_data.combine_meshes = False
     options.static_mesh_import_data.auto_generate_collision = not has_ucx
     options.static_mesh_import_data.one_convex_hull_per_ucx = True
 
