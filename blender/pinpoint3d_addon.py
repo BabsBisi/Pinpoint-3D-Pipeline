@@ -157,12 +157,15 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
             use_selection=True,
             global_scale=100.0,
             apply_scale_options='FBX_SCALE_NONE',
+            path_mode='COPY',
+            embed_textures=True,
             axis_forward='-X',
             axis_up='Z',
             mesh_smooth_type='FACE',
             use_mesh_modifiers=True,
             add_leaf_bones=False,
         )
+
 
 
         manifest = {
