@@ -57,6 +57,16 @@ def import_or_hot_reload_fbx(asset_name, fbx_path, has_ucx=True):
     asset_full_path = f"{CONTENT_DEST_PATH}/{asset_name}"
     if unreal.EditorAssetLibrary.does_asset_exist(asset_full_path):
         unreal.EditorAssetLibrary.save_asset(asset_full_path, only_if_is_dirty=False)
+
+        # Auto-spawn into active level if not already placed
+        actors = unreal.EditorLevelLibrary.get_all_level_actors()
+        already_in_level = any(a.get_actor_label() == asset_name for a in actors)
+        if not already_in_level:
+            mesh_obj = unreal.EditorAssetLibrary.load_asset(asset_full_path)
+            spawned = unreal.EditorLevelLibrary.spawn_actor_from_object(mesh_obj, unreal.Vector(0.0, 0.0, 100.0))
+            if spawned:
+                spawned.set_actor_label(asset_name)
+
         unreal.log(f"[Pinpoint 3D] Hot-Reload Complete: {asset_full_path} (UCX Collision: {has_ucx})")
         return True
     else:
