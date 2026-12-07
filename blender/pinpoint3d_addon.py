@@ -56,13 +56,20 @@ class PINPOINT_OT_RunCleanup(bpy.types.Operator):
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
             completed_steps.append("Scale/Axis")
 
-        # Step 2: Snap Pivot to World Origin (0, 0, 0)
-        if scene.pp_pivot_origin:
-            saved_cursor = context.scene.cursor.location.copy()
-            context.scene.cursor.location = (0.0, 0.0, 0.0)
-            bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
-            context.scene.cursor.location = saved_cursor
-            completed_steps.append("Pivot@(0,0,0)")
+        # Step 2: Snap Pivot to Bottom-Center & Place Cleanly on Floor (0, 0, 0)
+        bbox_corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+        min_x = min(v.x for v in bbox_corners)
+        max_x = max(v.x for v in bbox_corners)
+        min_y = min(v.y for v in bbox_corners)
+        max_y = max(v.y for v in bbox_corners)
+        min_z = min(v.z for v in bbox_corners)
+
+        bottom_center = Vector(((min_x + max_x) / 2.0, (min_y + max_y) / 2.0, min_z))
+        context.scene.cursor.location = bottom_center
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR", center="MEDIAN")
+        obj.location = (0.0, 0.0, 0.0)
+        context.scene.cursor.location = (0.0, 0.0, 0.0)
+
 
         # Step 3: Enforce UE Naming Conventions (SM_ / SK_ & M_)
         prefix = scene.pp_prefix
@@ -156,15 +163,16 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
             filepath=fbx_path,
             use_selection=True,
             global_scale=100.0,
-            apply_scale_options='FBX_SCALE_NONE',
-            path_mode='COPY',
+            apply_scale_options="FBX_SCALE_NONE",
+            path_mode="COPY",
             embed_textures=True,
-            axis_forward='-X',
-            axis_up='Z',
-            mesh_smooth_type='FACE',
+            axis_forward="-Y",
+            axis_up="Z",
+            mesh_smooth_type="FACE",
             use_mesh_modifiers=True,
             add_leaf_bones=False,
         )
+
 
 
 
