@@ -9,6 +9,7 @@ bl_info = {
 }
 
 import bpy
+from mathutils import Vector
 import os
 import re
 import json
