@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org",
+  "title": "Pinpoint3D Spatial Review Pin Schema",
+  "version": "1.0.0",
+  "type": "object",
+  "required": ["project_id", "asset_name", "source_dcc", "target_engine", "pins"],
+  "properties": {
+    "project_id": { "type": "string" },
+    "asset_name": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "source_dcc": {
+      "type": "string",
+      "enum": ["blender", "maya", "3dsmax", "cinema4d", "zbrush", "other"]
+    },
+    "target_engine": {
+      "type": "string",
+      "enum": ["unreal", "unity", "godot", "web"]
+    },
+    "asset_health": {
+      "type": "object",
+      "properties": {
+        "triangle_count": { "type": "integer" },
+        "max_texture_resolution": { "type": "string" },
+        "bottom_center_pivot": { "type": "boolean" },
+        "uniform_scale": { "type": "boolean" }
+      }
+    },
+    "pins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pin_id", "position", "normal", "camera", "comment"],
+        "properties": {
+          "pin_id": { "type": "string" },
+          "author": { "type": "string" },
+          "status": { "type": "string", "enum": ["open", "resolved"] },
+          "position": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "normal": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "position": { "type": "array", "items": { "type": "number" } },
+              "target": { "type": "array", "items": { "type": "number" } }
+            }
+          },
+          "comment": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
