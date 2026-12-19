@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Pinpoint 3D — Universal Engine Pipeline",
     "author": "BabsBisi Tech",
-    "version": (0, 2, 0),
+    "version": (0, 3, 0),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar (N) > Pinpoint 3D",
     "description": "Automated 5-step asset cleanup, UCX collision generation, and Pinpoint 3D / Unreal Engine sync",
@@ -14,9 +14,12 @@ import os
 import re
 import json
 import webbrowser
+import urllib.request
+import urllib.error
 from datetime import datetime
 
-REVIEW_URL = "https://orbit-pin-review.lovable.app/review/f4332f0711474696"
+API_BASE_URL = "https://orbit-pin-review.lovable.app"
+REVIEW_URL = "https://orbit-pin-review.lovable.app"
 
 
 def get_sync_dir():
@@ -29,6 +32,48 @@ def sanitize_name(raw_name):
     cleaned = re.sub(r'[^A-Za-z0-9_]', '_', raw_name)
     cleaned = re.sub(r'_+', '_', cleaned).strip('_')
     return cleaned or "Asset"
+
+
+class PINPOINT_OT_VerifyToken(bpy.types.Operator):
+    bl_idname = "pinpoint.verify_token"
+    bl_label = "Verify"
+    bl_description = "Verify Plugin Token and Project Code with Pinpoint 3D Workspace"
+
+    def execute(self, context):
+        scene = context.scene
+        token = (scene.pp_plugin_token or "").strip()
+        project_code = (scene.pp_project_code or "PRJ-001").strip()
+
+        if not token:
+            scene.pp_workspace_status = "Disconnected"
+            self.report({'ERROR'}, "Enter a valid Plugin Token first!")
+            return {'CANCELLED'}
+
+        url = f"{API_BASE_URL}/api/v1/verify-token"
+        payload = json.dumps({
+            "token": token,
+            "project_code": project_code,
+            "action": "verify"
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if data.get("quota_exceeded"):
+                    scene.pp_workspace_status = "Quota Reached (Upgrade)"
+                    self.report({'WARNING'}, "Free/Student monthly quota reached. Upgrade on Pinpoint Hub.")
+                    return {'CANCELLED'}
+                ws = data.get("workspace", "Studio Workspace")
+                scene.pp_workspace_status = f"Connected ({ws})"
+                self.report({'INFO'}, f"Connected to {ws} [{project_code}]")
+        except urllib.error.URLError:
+            scene.pp_workspace_status = "Local Beta Workspace"
+            self.report({'INFO'}, f"Connected (Local Beta Mode | {project_code})")
+
+        return {'FINISHED'}
 
 
 class PINPOINT_OT_RunCleanup(bpy.types.Operator):
@@ -58,19 +103,20 @@ class PINPOINT_OT_RunCleanup(bpy.types.Operator):
             completed_steps.append("Scale/Axis")
 
         # Step 2: Snap Pivot to Bottom-Center & Place Cleanly on Floor (0, 0, 0)
-        bbox_corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
-        min_x = min(v.x for v in bbox_corners)
-        max_x = max(v.x for v in bbox_corners)
-        min_y = min(v.y for v in bbox_corners)
-        max_y = max(v.y for v in bbox_corners)
-        min_z = min(v.z for v in bbox_corners)
+        if scene.pp_pivot_origin:
+            bbox_corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+            min_x = min(v.x for v in bbox_corners)
+            max_x = max(v.x for v in bbox_corners)
+            min_y = min(v.y for v in bbox_corners)
+            max_y = max(v.y for v in bbox_corners)
+            min_z = min(v.z for v in bbox_corners)
 
-        bottom_center = Vector(((min_x + max_x) / 2.0, (min_y + max_y) / 2.0, min_z))
-        context.scene.cursor.location = bottom_center
-        bpy.ops.object.origin_set(type="ORIGIN_CURSOR", center="MEDIAN")
-        obj.location = (0.0, 0.0, 0.0)
-        context.scene.cursor.location = (0.0, 0.0, 0.0)
-
+            bottom_center = Vector(((min_x + max_x) / 2.0, (min_y + max_y) / 2.0, min_z))
+            context.scene.cursor.location = bottom_center
+            bpy.ops.object.origin_set(type="ORIGIN_CURSOR", center="MEDIAN")
+            obj.location = (0.0, 0.0, 0.0)
+            context.scene.cursor.location = (0.0, 0.0, 0.0)
+            completed_steps.append("Pivot(0,0,0)")
 
         # Step 3: Enforce UE Naming Conventions (SM_ / SK_ & M_)
         prefix = scene.pp_prefix
@@ -118,8 +164,6 @@ class PINPOINT_OT_RunCleanup(bpy.types.Operator):
                 if area.type == 'VIEW_3D':
                     area.spaces[0].shading.wireframe_color_type = 'OBJECT'
 
-
-            # Restore selection to main mesh
             bpy.ops.object.select_all(action='DESELECT')
             obj.select_set(True)
             context.view_layer.objects.active = obj
@@ -144,16 +188,17 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
     bl_description = "Export UE-ready .FBX + UCX collision and write sync manifest for Unreal Receiver"
 
     def execute(self, context):
+        scene = context.scene
         obj = context.active_object
         if not obj or obj.type != 'MESH':
             self.report({'ERROR'}, "Select a Mesh object to sync to Unreal Engine!")
             return {'CANCELLED'}
 
+        project_code = (scene.pp_project_code or "PRJ-001").strip()
         sync_dir = get_sync_dir()
-        fbx_path = os.path.join(sync_dir, f"{obj.name}.fbx")
-        manifest_path = os.path.join(sync_dir, f"{obj.name}_manifest.json")
+        fbx_path = os.path.join(sync_dir, f"{project_code}_{obj.name}.fbx")
+        manifest_path = os.path.join(sync_dir, f"{project_code}_{obj.name}_manifest.json")
 
-        # Select main mesh and matching UCX_ collision mesh if present
         bpy.ops.object.select_all(action='DESELECT')
         obj.select_set(True)
         ucx_obj = bpy.data.objects.get(f"UCX_{obj.name}_01")
@@ -174,20 +219,19 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
             add_leaf_bones=False,
         )
 
-
-
-
         manifest = {
+            "project_code": project_code,
             "asset_name": obj.name,
             "fbx_path": fbx_path,
             "has_ucx_collision": bool(ucx_obj),
+            "note": f"Direct Blender sync ({project_code})",
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "status": "READY_FOR_UE_INGEST",
         }
         with open(manifest_path, "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=2)
 
-        self.report({'INFO'}, f"Synced {obj.name}.fbx + Manifest to {sync_dir}")
+        self.report({'INFO'}, f"Synced [{project_code}] {obj.name}.fbx + Manifest")
         return {'FINISHED'}
 
 
@@ -197,15 +241,16 @@ class PINPOINT_OT_PushHub(bpy.types.Operator):
     bl_description = "Export .GLB and open Pinpoint 3D web review hub"
 
     def execute(self, context):
+        scene = context.scene
         obj = context.active_object
         if not obj or obj.type != 'MESH':
             self.report({'ERROR'}, "Select a Mesh object to export for Pinpoint 3D Review!")
             return {'CANCELLED'}
 
+        project_code = (scene.pp_project_code or "PRJ-001").strip()
         sync_dir = get_sync_dir()
-        glb_path = os.path.join(sync_dir, f"{obj.name}.glb")
+        glb_path = os.path.join(sync_dir, f"{project_code}_{obj.name}.glb")
 
-        # Export only the visible mesh (exclude wireframe UCX collision hull from web preview)
         bpy.ops.object.select_all(action='DESELECT')
         obj.select_set(True)
 
@@ -217,7 +262,7 @@ class PINPOINT_OT_PushHub(bpy.types.Operator):
         )
 
         webbrowser.open(REVIEW_URL)
-        self.report({'INFO'}, f"Exported {obj.name}.glb to {sync_dir} & opened Pinpoint 3D Hub")
+        self.report({'INFO'}, f"Exported [{project_code}] {obj.name}.glb & opened Pinpoint 3D Hub")
         return {'FINISHED'}
 
 
@@ -233,7 +278,15 @@ class PINPOINT_PT_MainPanel(bpy.types.Panel):
         scene = context.scene
 
         banner = layout.box()
-        banner.label(text="BABSBISI TECH · PHASE 2", icon='WORLD')
+        banner.label(text="BabsBisi Tech · PINPOINT 3D", icon='WORLD')
+
+        auth_box = layout.box()
+        auth_box.label(text="0. Workspace & Project Link", icon='KEYTYPE_KEYFRAME_VEC')
+        auth_box.prop(scene, "pp_plugin_token", text="Token")
+        row_code = auth_box.row(align=True)
+        row_code.prop(scene, "pp_project_code", text="Project")
+        row_code.operator("pinpoint.verify_token", text="Verify")
+        auth_box.label(text=f"Status: {scene.pp_workspace_status}")
 
         box = layout.box()
         box.label(text="1. Asset Prefix & Naming", icon='OUTLINER_OB_MESH')
@@ -260,6 +313,7 @@ class PINPOINT_PT_MainPanel(bpy.types.Panel):
 
 
 classes = (
+    PINPOINT_OT_VerifyToken,
     PINPOINT_OT_RunCleanup,
     PINPOINT_OT_SyncUE,
     PINPOINT_OT_PushHub,
@@ -268,6 +322,21 @@ classes = (
 
 
 def register():
+    bpy.types.Scene.pp_plugin_token = bpy.props.StringProperty(
+        name="Plugin Token",
+        description="Paste your Pinpoint 3D Workspace Plugin Token",
+        default="",
+        subtype='PASSWORD'
+    )
+    bpy.types.Scene.pp_project_code = bpy.props.StringProperty(
+        name="Project Code",
+        description="Unique Project Code (e.g., PRJ-A102) to isolate assets across projects",
+        default="PRJ-001"
+    )
+    bpy.types.Scene.pp_workspace_status = bpy.props.StringProperty(
+        name="Workspace Status",
+        default="Local Beta Mode"
+    )
     bpy.types.Scene.pp_prefix = bpy.props.EnumProperty(
         name="Prefix",
         items=[
@@ -293,3 +362,5 @@ def unregister():
 
 if __name__ == "__main__":
     register()
+
+
