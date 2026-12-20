@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org",
+  "$schema": "http://json-schema.org",
   "title": "Pinpoint3D Spatial Review Pin Schema",
   "version": "1.0.0",
   "type": "object",
@@ -8,6 +8,11 @@
     "project_id": { "type": "string" },
     "asset_name": { "type": "string" },
     "version": { "type": "integer", "minimum": 1 },
+    "coordinate_system": {
+      "type": "string",
+      "enum": ["y_up_right", "z_up_right", "z_up_left"],
+      "default": "y_up_right"
+    },
     "source_dcc": {
       "type": "string",
       "enum": ["blender", "maya", "3dsmax", "cinema4d", "zbrush", "other"]
@@ -19,10 +24,11 @@
     "asset_health": {
       "type": "object",
       "properties": {
-        "triangle_count": { "type": "integer" },
+        "triangle_count": { "type": "integer", "minimum": 0 },
         "max_texture_resolution": { "type": "string" },
         "bottom_center_pivot": { "type": "boolean" },
-        "uniform_scale": { "type": "boolean" }
+        "uniform_scale": { "type": "boolean" },
+        "has_ucx_collision": { "type": "boolean" }
       }
     },
     "pins": {
@@ -38,9 +44,10 @@
           "normal": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
           "camera": {
             "type": "object",
+            "required": ["position", "target"],
             "properties": {
-              "position": { "type": "array", "items": { "type": "number" } },
-              "target": { "type": "array", "items": { "type": "number" } }
+              "position": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "target": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
             }
           },
           "comment": { "type": "string" },
