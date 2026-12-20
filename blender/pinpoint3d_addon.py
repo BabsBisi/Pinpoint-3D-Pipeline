@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Pinpoint 3D — Universal Engine Pipeline",
     "author": "BabsBisi Tech",
-    "version": (0, 3, 0),
+    "version": (0, 3, 1),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar (N) > Pinpoint 3D",
     "description": "Automated 5-step asset cleanup, UCX collision generation, and Pinpoint 3D / Unreal Engine sync",
@@ -195,6 +195,7 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
             return {'CANCELLED'}
 
         project_code = (scene.pp_project_code or "PRJ-001").strip()
+        user_note = (scene.pp_sync_note or "").strip() or f"Direct Blender sync ({project_code})"
         sync_dir = get_sync_dir()
         fbx_path = os.path.join(sync_dir, f"{project_code}_{obj.name}.fbx")
         manifest_path = os.path.join(sync_dir, f"{project_code}_{obj.name}_manifest.json")
@@ -224,7 +225,7 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
             "asset_name": obj.name,
             "fbx_path": fbx_path,
             "has_ucx_collision": bool(ucx_obj),
-            "note": f"Direct Blender sync ({project_code})",
+            "note": user_note,
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "status": "READY_FOR_UE_INGEST",
         }
@@ -278,7 +279,7 @@ class PINPOINT_PT_MainPanel(bpy.types.Panel):
         scene = context.scene
 
         banner = layout.box()
-        banner.label(text="BabsBisi Tech · PINPOINT 3D", icon='WORLD')
+        banner.label(text="BabsBisi Tech · Pinpoint 3D", icon='WORLD')
 
         auth_box = layout.box()
         auth_box.label(text="0. Workspace & Project Link", icon='KEYTYPE_KEYFRAME_VEC')
@@ -306,6 +307,7 @@ class PINPOINT_PT_MainPanel(bpy.types.Panel):
 
         actions = layout.box()
         actions.label(text="3. One-Click Pipeline Sync", icon='EXPORT')
+        actions.prop(scene, "pp_sync_note", text="Note")
         col = actions.column(align=True)
         col.scale_y = 1.4
         col.operator("pinpoint.sync_ue", text="Direct Sync to Unreal (.FBX)", icon='LINKED')
@@ -332,6 +334,11 @@ def register():
         name="Project Code",
         description="Unique Project Code (e.g., PRJ-A102) to isolate assets across projects",
         default="PRJ-001"
+    )
+    bpy.types.Scene.pp_sync_note = bpy.props.StringProperty(
+        name="Sync Note",
+        description="Optional note shown in Unreal Engine Safe Mode (e.g., Fixed roughness)",
+        default=""
     )
     bpy.types.Scene.pp_workspace_status = bpy.props.StringProperty(
         name="Workspace Status",
@@ -362,5 +369,4 @@ def unregister():
 
 if __name__ == "__main__":
     register()
-
 
