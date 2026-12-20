@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Pinpoint 3D — Universal Engine Pipeline",
     "author": "BabsBisi Tech",
-    "version": (0, 3, 1),
+    "version": (0, 3, 2),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar (N) > Pinpoint 3D",
     "description": "Automated 5-step asset cleanup, UCX collision generation, and Pinpoint 3D / Unreal Engine sync",
@@ -13,13 +13,21 @@ from mathutils import Vector
 import os
 import re
 import json
+import uuid
+import hashlib
+import platform
 import webbrowser
 import urllib.request
 import urllib.error
 from datetime import datetime
 
-API_BASE_URL = "https://orbit-pin-review.lovable.app"
-REVIEW_URL = "https://orbit-pin-review.lovable.app"
+API_BASE_URL = "https://lovable.app"
+REVIEW_URL = "https://lovable.app"
+
+
+def get_device_id():
+    raw = f"{platform.node()}-{uuid.getnode()}-{platform.system()}"
+    return "dev_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
 def get_sync_dir():
@@ -37,7 +45,7 @@ def sanitize_name(raw_name):
 class PINPOINT_OT_VerifyToken(bpy.types.Operator):
     bl_idname = "pinpoint.verify_token"
     bl_label = "Verify"
-    bl_description = "Verify Plugin Token and Project Code with Pinpoint 3D Workspace"
+    bl_description = "Verify Plugin Token, Project Code, and Device ID with Pinpoint 3D Workspace"
 
     def execute(self, context):
         scene = context.scene
@@ -53,6 +61,7 @@ class PINPOINT_OT_VerifyToken(bpy.types.Operator):
         payload = json.dumps({
             "token": token,
             "project_code": project_code,
+            "device_id": get_device_id(),
             "action": "verify"
         }).encode("utf-8")
         req = urllib.request.Request(
@@ -64,7 +73,7 @@ class PINPOINT_OT_VerifyToken(bpy.types.Operator):
                 data = json.loads(resp.read().decode("utf-8"))
                 if data.get("quota_exceeded"):
                     scene.pp_workspace_status = "Quota Reached (Upgrade)"
-                    self.report({'WARNING'}, "Free/Student monthly quota reached. Upgrade on Pinpoint Hub.")
+                    self.report({'WARNING'}, data.get("message", "Free/Student quota reached. Upgrade on Pinpoint Hub."))
                     return {'CANCELLED'}
                 ws = data.get("workspace", "Studio Workspace")
                 scene.pp_workspace_status = f"Connected ({ws})"
