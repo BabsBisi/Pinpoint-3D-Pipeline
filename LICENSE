@@ -1,21 +1,17 @@
-MIT License
+Pinpoint 3D — Proprietary Source-Available License
+Copyright (c) 2026 BabsBisi Tech. All Rights Reserved.
 
-Copyright (c) 2026 Babatunde Adebisi (BabsBisi Tech)
+1. Grant of License
+BabsBisi Tech grants you a personal, non-exclusive, non-transferable, revocable license to download, inspect, and install the software and scripts in this repository ("Software") solely for use with the Pinpoint 3D Review Hub and authorized local DCC-to-Engine workflows.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+2. Restrictions
+You may NOT, without prior written permission from BabsBisi Tech:
+(a) Redistribute, sublicense, sell, rent, lease, or host the Software or any modified version of it publicly or commercially;
+(b) Remove, alter, or obscure any copyright notices, branding ("BabsBisi Tech", "Pinpoint 3D"), or license authentication/quota checks within the Software;
+(c) Rebrand or package the Software as a competing standalone product or service.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+3. Open Specification Exception
+The JSON data schemas inside the `/spec` directory are provided for interoperability and may be freely implemented by third-party tools and engines.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+4. Disclaimer of Warranty
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL BABSBISI TECH BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
