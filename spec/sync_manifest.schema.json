@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org",
+  "title": "Pinpoint3D DCC-to-Engine Sync Manifest Schema",
+  "version": "1.0.0",
+  "type": "object",
+  "required": ["asset_name", "fbx_path", "timestamp", "status", "has_ucx_collision"],
+  "properties": {
+    "project_id": { "type": "string" },
+    "asset_name": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "source_dcc": {
+      "type": "string",
+      "enum": ["blender", "maya", "3dsmax", "cinema4d", "zbrush", "other"],
+      "default": "blender"
+    },
+    "fbx_path": { "type": "string", "minLength": 1 },
+    "glb_path": { "type": "string" },
+    "has_ucx_collision": { "type": "boolean" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "status": {
+      "type": "string",
+      "enum": ["READY_FOR_UE_INGEST", "INGESTED_IN_UE", "FAILED"]
+    },
+    "note": { "type": "string" }
+  }
+}
