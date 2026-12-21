@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Pinpoint3D DCC-to-Engine Sync Manifest Schema",
   "version": "1.0.0",
   "type": "object",
