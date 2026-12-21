@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 BabsBisi Tech
+
 bl_info = {
     "name": "Pinpoint 3D — Universal Engine Pipeline",
     "author": "BabsBisi Tech",
