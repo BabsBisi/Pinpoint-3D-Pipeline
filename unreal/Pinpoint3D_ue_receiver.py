@@ -13,7 +13,7 @@ SYNC_DIR = os.path.join(os.path.expanduser("~"), "Pinpoint3D_Sync")
 CACHE_DIR = os.path.join(unreal.Paths.project_saved_dir(), "PinpointCache")
 STATE_FILE = os.path.join(CACHE_DIR, "pinpoint_ue_state.json")
 CONTENT_DEST_PATH = "/Game/Pinpoint3D"
-API_BASE_URL = "https://lovable.app"
+API_BASE_URL = "https://orbit-pin-review.lovable.app"
 POLL_INTERVAL_SECONDS = 0.5
 
 os.makedirs(SYNC_DIR, exist_ok=True)
