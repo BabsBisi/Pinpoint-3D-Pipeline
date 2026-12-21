@@ -18,7 +18,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 ## Repository Structure
 
 * **`/blender/Pinpoint3D_addon.py`** — **v0.3.2** Blender Add-on featuring 5-step scale/pivot/naming cleanup, convex collision hull generation (`UCX_` / engine-ready), `.FBX` + manifest export, `.GLB` web hub push, and device-ID token verification.
-* **`/unreal/pinpoint3d_ue_receiver.py`** — **v0.1** Unreal Engine 5 Python Receiver & Safe-Mode Hot-Reload Listener (with **Unity C#** and **Godot GDScript** receivers next on the roadmap).
+* **`/unreal/Pinpoint3d_ue_receiver.py`** — **v0.1** Unreal Engine 5 Python Receiver & Safe-Mode Hot-Reload Listener (with **Unity C#** and **Godot GDScript** receivers next on the roadmap).
 * **`/spec`** — Engine-agnostic JSON Schemas for surface-locked 3D spatial review pins and cross-DCC sync manifests.
 
 ---
