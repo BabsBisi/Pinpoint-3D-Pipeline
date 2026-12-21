@@ -6,9 +6,9 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ---
 
-## Download & Installation (Blender Add-on v0.3.2)
+## Download & Installation (Blender Add-on v0.3.3)
 
-1. Go to the **Releases** section on the right side of this repository and download **`Pinpoint3D_addon.py`** from the latest release (**v0.3.2**).
+1. Go to the **Releases** section on the right side of this repository and download **`Pinpoint3D_addon.py`** from the latest release (**v0.3.3**).
 2. Open **Blender** and go to **Edit → Preferences → Add-ons**.
 3. Click **Install...** (or **Install from Disk...** in Blender 4.2+), select **`Pinpoint3D_addon.py`**, and enable the checkbox next to **Pinpoint 3D**.
 4. Open the 3D Viewport sidebar (`N` key) to access the **Pinpoint 3D** panel and connect your Review Hub token.
@@ -17,7 +17,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ## Repository Structure
 
-* **`/blender/Pinpoint3D_addon.py`** — **v0.3.2** Blender Add-on featuring 5-step scale/pivot/naming cleanup, convex collision hull generation (`UCX_` / engine-ready), `.FBX` + manifest export, `.GLB` web hub push, and device-ID token verification.
+* **`/blender/Pinpoint3D_addon.py`** — **v0.3.3** Blender Add-on featuring 5-step scale/pivot/naming cleanup, convex collision hull generation (`UCX_` / engine-ready), `.FBX` + manifest export, `.GLB` web hub push, and device-ID token verification.
 * **`/unreal/Pinpoint3d_ue_receiver.py`** — **v0.1** Unreal Engine 5 Python Receiver & Safe-Mode Hot-Reload Listener (with **Unity C#** and **Godot GDScript** receivers next on the roadmap).
 * **`/spec`** — Engine-agnostic JSON Schemas for surface-locked 3D spatial review pins and cross-DCC sync manifests.
 
