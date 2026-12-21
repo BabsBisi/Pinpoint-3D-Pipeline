@@ -3,39 +3,63 @@
 
 import unreal
 import os
+import re
 import json
+import uuid
+import hashlib
+import platform
 import shutil
+import threading
 import urllib.request
+import urllib.parse
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timezone
 
 SYNC_DIR = os.path.join(os.path.expanduser("~"), "Pinpoint3D_Sync")
 CACHE_DIR = os.path.join(unreal.Paths.project_saved_dir(), "PinpointCache")
 STATE_FILE = os.path.join(CACHE_DIR, "pinpoint_ue_state.json")
 CONTENT_DEST_PATH = "/Game/Pinpoint3D"
 API_BASE_URL = "https://orbit-pin-review.lovable.app"
-POLL_INTERVAL_SECONDS = 0.5
+LOCAL_POLL_INTERVAL_SECONDS = 0.5
+CLOUD_POLL_INTERVAL_SECONDS = 5.0
 
 os.makedirs(SYNC_DIR, exist_ok=True)
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 _processed_timestamps = {}
+_processed_cloud_versions = {}
+_cloud_poll_in_flight = False
 _tick_handle = None
-_poll_elapsed = 0.0
+_local_poll_elapsed = 0.0
+_cloud_poll_elapsed = 0.0
 
 # Default to State A (Safe Mode) for studio workspaces; switch via set_sync_mode()
 SAFE_MODE = True
+
+
+def get_device_id() -> str:
+    raw = f"{platform.node()}-{uuid.getnode()}-{platform.system()}"
+    return "dev_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def sanitize_name(raw_name: str) -> str:
+    cleaned = re.sub(r'[^A-Za-z0-9_-]', '_', raw_name or "")
+    cleaned = re.sub(r'_+', '_', cleaned).strip('_')
+    return cleaned or "Asset"
 
 
 def _load_state():
     if os.path.exists(STATE_FILE):
         try:
             with open(STATE_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+                data.setdefault("project_code", "PRJ-001")
+                return data
         except Exception:
             pass
     return {
         "token": "",
+        "project_code": "PRJ-001",
         "workspace_name": "Disconnected",
         "safe_mode": True,
         "pending_updates": {},
@@ -52,15 +76,27 @@ def _save_state(state):
 
 
 def get_ui_state():
-    """Returns current state dict so Editor Utility Widget / Slate UI can render live status."""
+    """Returns current state dict so Slate C++ UI / Editor Utility Widget can render live status."""
     return _load_state()
 
 
-def verify_plugin_token(token: str):
+def set_project_code(project_code: str):
+    """Sets active Project Code (e.g., PRJ-001) to isolate cloud workspace updates."""
+    state = _load_state()
+    clean_code = (project_code or "PRJ-001").strip() or "PRJ-001"
+    state["project_code"] = clean_code
+    _save_state(state)
+    unreal.log(f"[Pinpoint 3D] Active Project Code -> {clean_code}")
+    return clean_code
+
+
+def verify_plugin_token(token: str, project_code: str = ""):
     """Calls POST /api/v1/verify-token and checks Free/Student monthly quota (30 syncs)."""
     state = _load_state()
     clean_token = (token or "").strip()
+    clean_code = (project_code or state.get("project_code") or "PRJ-001").strip()
     state["token"] = clean_token
+    state["project_code"] = clean_code
 
     if not clean_token:
         state["workspace_name"] = "Disconnected"
@@ -68,7 +104,12 @@ def verify_plugin_token(token: str):
         return {"ok": False, "message": "Enter a valid Plugin Token."}
 
     url = f"{API_BASE_URL}/api/v1/verify-token"
-    payload = json.dumps({"token": clean_token, "action": "verify"}).encode("utf-8")
+    payload = json.dumps({
+        "token": clean_token,
+        "project_code": clean_code,
+        "device_id": get_device_id(),
+        "action": "verify"
+    }).encode("utf-8")
     req = urllib.request.Request(
         url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
     )
@@ -77,18 +118,18 @@ def verify_plugin_token(token: str):
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             if data.get("quota_exceeded"):
-                msg = "Free/Student monthly quota (30 syncs) reached. Upgrade to Solo Pro."
+                msg = "Free/Student monthly quota (30 syncs) reached. Upgrade on Pinpoint Hub."
                 unreal.log_warning(f"[Pinpoint 3D] {msg}")
                 return {"ok": False, "quota_exceeded": True, "message": msg}
             workspace = data.get("workspace", "Studio Workspace")
             state["workspace_name"] = workspace
             _save_state(state)
-            return {"ok": True, "message": f"Connected ({workspace})"}
+            return {"ok": True, "message": f"Connected ({workspace} | {clean_code})"}
     except urllib.error.URLError:
         # Local beta fallback when working offline or before SaaS endpoint is live
         state["workspace_name"] = "Local Beta Workspace"
         _save_state(state)
-        return {"ok": True, "message": "Connected (Local Beta Workspace)"}
+        return {"ok": True, "message": f"Connected (Local Beta Workspace | {clean_code})"}
 
 
 def set_sync_mode(safe_mode: bool):
@@ -127,7 +168,7 @@ def snapshot_uasset_before_overwrite(asset_name: str, prev_version: int) -> str:
 
 
 def import_or_hot_reload_fbx(asset_name: str, fbx_path: str, has_ucx: bool = True, note: str = "") -> bool:
-    """Snapshots current .uasset, imports/hot-reloads FBX + UCX_ collision, and refreshes viewport."""
+    """Snapshots current .uasset, imports/hot-reloads 3D asset + UCX_ collision, and refreshes viewport."""
     state = _load_state()
     prev_ver = state["version_counters"].get(asset_name, 1)
     new_ver = prev_ver + 1 if unreal.EditorAssetLibrary.does_asset_exist(f"{CONTENT_DEST_PATH}/{asset_name}") else 1
@@ -239,7 +280,6 @@ def rollback_previous_version(asset_name: str = "") -> bool:
     all_history = state.get("rollback_history", {})
 
     if not asset_name:
-        # Default to the most recently synced asset if none specified
         synced = state.get("last_synced", {})
         if not synced:
             unreal.log_warning("[Pinpoint 3D Rollback] No synced assets found.")
@@ -276,13 +316,96 @@ def rollback_previous_version(asset_name: str = "") -> bool:
     return True
 
 
-def poll_sync_directory(delta_seconds):
-    """Throttled background editor tick listener watching ~/Pinpoint3D_Sync for new manifests."""
-    global _poll_elapsed
-    _poll_elapsed += delta_seconds
-    if _poll_elapsed < POLL_INTERVAL_SECONDS:
+def _cloud_poll_worker(token: str, project_code: str):
+    global _cloud_poll_in_flight
+    try:
+        query = urllib.parse.urlencode({"project_code": project_code, "target_engine": "unreal"})
+        url = f"{API_BASE_URL}/api/v1/workspace-updates?{query}"
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            if not payload.get("ok"):
+                return
+
+            for item in payload.get("updates", []):
+                raw_asset = item.get("asset_name")
+                cloud_ver = item.get("version", 1)
+                download_url = item.get("signed_download_url")
+                file_ext = (item.get("file_format") or "fbx").lstrip(".")
+                has_ucx = item.get("has_ucx_collision", True)
+                note = item.get("note") or "Cloud workspace update"
+                dedupe_key = f"{project_code}:{raw_asset}:v{cloud_ver}:{item.get('updated_at', '')}"
+
+                if not raw_asset or not download_url:
+                    continue
+                if _processed_cloud_versions.get(raw_asset) == dedupe_key:
+                    continue
+
+                safe_code = sanitize_name(project_code)
+                safe_asset = sanitize_name(raw_asset)
+                local_file = os.path.join(SYNC_DIR, f"{safe_code}_{safe_asset}_cloud.{file_ext}")
+                manifest_file = os.path.join(SYNC_DIR, f"{safe_code}_{safe_asset}_cloud_manifest.json")
+
+                urllib.request.urlretrieve(download_url, local_file)
+
+                # Write local manifest so main Slate thread ingests safely without thread conflicts
+                manifest_data = {
+                    "project_id": project_code,
+                    "project_code": project_code,
+                    "asset_name": safe_asset,
+                    "fbx_path": local_file,
+                    "has_ucx_collision": has_ucx,
+                    "note": note,
+                    "timestamp": item.get("updated_at") or datetime.utcnow().isoformat() + "Z",
+                    "status": "READY_FOR_UE_INGEST",
+                }
+                tmp_manifest = manifest_file + ".tmp"
+                with open(tmp_manifest, "w", encoding="utf-8") as mf:
+                    json.dump(manifest_data, mf, indent=2)
+                os.replace(tmp_manifest, manifest_file)
+
+
+                _processed_cloud_versions[raw_asset] = dedupe_key
+    except Exception:
+        pass
+    finally:
+        _cloud_poll_in_flight = False
+
+
+def poll_cloud_workspace_updates():
+    """Spawns a non-blocking background thread to check GET /api/v1/workspace-updates."""
+    global _cloud_poll_in_flight
+    if _cloud_poll_in_flight:
         return
-    _poll_elapsed = 0.0
+
+    state = _load_state()
+    token = (state.get("token") or "").strip()
+    project_code = (state.get("project_code") or "PRJ-001").strip()
+    if not token:
+        return
+
+    _cloud_poll_in_flight = True
+    t = threading.Thread(target=_cloud_poll_worker, args=(token, project_code), daemon=True)
+    t.start()
+
+
+def poll_sync_directory(delta_seconds):
+    """Throttled main-thread editor tick listener watching ~/Pinpoint3D_Sync and triggering background cloud polls."""
+    global _local_poll_elapsed, _cloud_poll_elapsed
+    _local_poll_elapsed += delta_seconds
+    _cloud_poll_elapsed += delta_seconds
+
+    if _cloud_poll_elapsed >= CLOUD_POLL_INTERVAL_SECONDS:
+        _cloud_poll_elapsed = 0.0
+        poll_cloud_workspace_updates()
+
+    if _local_poll_elapsed < LOCAL_POLL_INTERVAL_SECONDS:
+        return
+    _local_poll_elapsed = 0.0
 
     if not os.path.exists(SYNC_DIR):
         return
@@ -296,28 +419,29 @@ def poll_sync_directory(delta_seconds):
             with open(manifest_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
+            proj_code = data.get("project_code") or data.get("project_id") or "PRJ-001"
             asset_name = data.get("asset_name")
             fbx_path = data.get("fbx_path")
             timestamp = data.get("timestamp")
             status = data.get("status")
             has_ucx = data.get("has_ucx_collision", True)
             note = data.get("note", "Workspace asset update")
+            dedupe_id = f"{proj_code}:{asset_name}"
 
             if status != "READY_FOR_UE_INGEST":
                 continue
-            if _processed_timestamps.get(asset_name) == timestamp:
+            if _processed_timestamps.get(dedupe_id) == timestamp:
                 continue
             if not fbx_path or not os.path.exists(fbx_path):
                 continue
 
-            _processed_timestamps[asset_name] = timestamp
+            _processed_timestamps[dedupe_id] = timestamp
             state = _load_state()
             current_mode_safe = state.get("safe_mode", SAFE_MODE)
             prev_ver = state["version_counters"].get(asset_name, 1)
             next_ver = prev_ver + 1 if unreal.EditorAssetLibrary.does_asset_exist(f"{CONTENT_DEST_PATH}/{asset_name}") else 1
 
             if current_mode_safe:
-                # STATE A: SAFE MODE — Notify & hold for manual [ Pull Update Now ] click
                 state["pending_updates"][asset_name] = {
                     "asset_name": asset_name,
                     "fbx_path": fbx_path,
@@ -334,20 +458,22 @@ def poll_sync_directory(delta_seconds):
                     f"(v{prev_ver} -> v{next_ver} | Note: '{note}'). Run pull_pending_update('{asset_name}') to apply."
                 )
             else:
-                # STATE B: LIVE AUTO-SYNC — Snapshot .uasset + instant viewport hot-reload
                 success = import_or_hot_reload_fbx(asset_name, fbx_path, has_ucx=has_ucx, note=note)
                 if success:
                     data["status"] = "INGESTED_IN_UE"
                     with open(manifest_path, "w", encoding="utf-8") as f:
                         json.dump(data, f, indent=2)
 
+
+
     except Exception as e:
         unreal.log_error(f"[Pinpoint 3D] Sync listener error: {e}")
 
 
 def start_pinpoint_listener():
-    global _tick_handle, SAFE_MODE, _poll_elapsed
-    _poll_elapsed = 0.0
+    global _tick_handle, SAFE_MODE, _local_poll_elapsed, _cloud_poll_elapsed
+    _local_poll_elapsed = 0.0
+    _cloud_poll_elapsed = 0.0
     state = _load_state()
     SAFE_MODE = state.get("safe_mode", True)
 
@@ -355,7 +481,7 @@ def start_pinpoint_listener():
         unreal.unregister_slate_post_tick_callback(_tick_handle)
     _tick_handle = unreal.register_slate_post_tick_callback(poll_sync_directory)
     mode_str = "Safe Mode (Notify & Click to Pull)" if SAFE_MODE else "Live Auto-Sync (Instant Hot-Reload)"
-    unreal.log(f"[Pinpoint 3D] UE5 Receiver Active [{mode_str}] — Watching {SYNC_DIR}")
+    unreal.log(f"[Pinpoint 3D] UE5 Receiver Active [{mode_str}] — Watching {SYNC_DIR} + Cloud Workspace")
 
 
 def stop_pinpoint_listener():
@@ -384,3 +510,5 @@ def get_status_banner() -> str:
 
 if __name__ == "__main__":
     start_pinpoint_listener()
+
+
