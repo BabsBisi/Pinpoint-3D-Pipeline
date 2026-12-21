@@ -31,6 +31,9 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ---
 
-## License
+## License & Cloud Terms
 
-All DCC plugins, engine receiver bridges, and JSON specifications in this repository are open-source under the **Apache License 2.0** — see the `LICENSE` file for details.
+* **Open-Source Plugins & Spec:** All DCC plugins, engine receiver bridges, and JSON specifications in this repository are licensed under the **Apache License 2.0** — see the [LICENSE](./LICENSE) and [NOTICE](./NOTICE) files for details.
+* **Pinpoint 3D Review Hub (Hosted Service):** The web workspace, authentication/device-ID token verification, billing, and cloud review backend at [orbit-pin-review.lovable.app] are proprietary to **BabsBisi Tech** and governed by our Terms of Service and Privacy Policy.
+* **Trademarks:** "BabsBisi Tech", "Pinpoint 3D", and associated logos are trademarks of BabsBisi Tech and are not granted under the Apache License 2.0.
+
