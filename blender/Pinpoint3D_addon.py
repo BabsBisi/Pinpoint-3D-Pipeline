@@ -210,6 +210,28 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
         safe_project = sanitize_name(project_code)
         user_note = (scene.pp_sync_note or "").strip() or f"Direct Blender sync ({project_code})"
         sync_dir = get_sync_dir()
+        token = (scene.pp_plugin_token or "").strip()
+        if token:
+            url = f"{API_BASE_URL}/api/v1/verify-token"
+            payload = json.dumps({
+                "token": token,
+                "project_code": project_code,
+                "device_id": get_device_id(),
+                "action": "sync"
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    if data.get("quota_exceeded"):
+                        scene.pp_workspace_status = "Quota Reached (Upgrade)"
+                        self.report({'WARNING'}, data.get("message", "Free/Student monthly quota (30 syncs) reached. Upgrade on Pinpoint Hub."))
+                        return {'CANCELLED'}
+            except urllib.error.URLError:
+                pass
+
         fbx_path = os.path.join(sync_dir, f"{safe_project}_{obj.name}.fbx")
         manifest_path = os.path.join(sync_dir, f"{safe_project}_{obj.name}_manifest.json")
 
