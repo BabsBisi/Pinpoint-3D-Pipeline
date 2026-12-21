@@ -4,7 +4,7 @@
 bl_info = {
     "name": "Pinpoint 3D — Universal Engine Pipeline",
     "author": "BabsBisi Tech",
-    "version": (0, 3, 2),
+    "version": (0, 3, 3),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar (N) > Pinpoint 3D",
     "description": "Automated 5-step asset cleanup, UCX collision generation, and Pinpoint 3D / Unreal Engine sync",
@@ -22,10 +22,10 @@ import platform
 import webbrowser
 import urllib.request
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timezone
 
-API_BASE_URL = "https://lovable.app"
-REVIEW_URL = "https://lovable.app"
+API_BASE_URL = "https://orbit-pin-review.lovable.app"
+REVIEW_URL = "https://orbit-pin-review.lovable.app"
 
 
 def get_device_id():
@@ -40,7 +40,7 @@ def get_sync_dir():
 
 
 def sanitize_name(raw_name):
-    cleaned = re.sub(r'[^A-Za-z0-9_]', '_', raw_name)
+    cleaned = re.sub(r'[^A-Za-z0-9_-]', '_', raw_name)
     cleaned = re.sub(r'_+', '_', cleaned).strip('_')
     return cleaned or "Asset"
 
@@ -207,10 +207,11 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
             return {'CANCELLED'}
 
         project_code = (scene.pp_project_code or "PRJ-001").strip()
+        safe_project = sanitize_name(project_code)
         user_note = (scene.pp_sync_note or "").strip() or f"Direct Blender sync ({project_code})"
         sync_dir = get_sync_dir()
-        fbx_path = os.path.join(sync_dir, f"{project_code}_{obj.name}.fbx")
-        manifest_path = os.path.join(sync_dir, f"{project_code}_{obj.name}_manifest.json")
+        fbx_path = os.path.join(sync_dir, f"{safe_project}_{obj.name}.fbx")
+        manifest_path = os.path.join(sync_dir, f"{safe_project}_{obj.name}_manifest.json")
 
         bpy.ops.object.select_all(action='DESELECT')
         obj.select_set(True)
@@ -233,12 +234,13 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
         )
 
         manifest = {
+            "project_id": project_code,
             "project_code": project_code,
             "asset_name": obj.name,
             "fbx_path": fbx_path,
             "has_ucx_collision": bool(ucx_obj),
             "note": user_note,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "status": "READY_FOR_UE_INGEST",
         }
         with open(manifest_path, "w", encoding="utf-8") as f:
@@ -261,8 +263,9 @@ class PINPOINT_OT_PushHub(bpy.types.Operator):
             return {'CANCELLED'}
 
         project_code = (scene.pp_project_code or "PRJ-001").strip()
+        safe_project = sanitize_name(project_code)
         sync_dir = get_sync_dir()
-        glb_path = os.path.join(sync_dir, f"{project_code}_{obj.name}.glb")
+        glb_path = os.path.join(sync_dir, f"{safe_project}_{obj.name}.glb")
 
         bpy.ops.object.select_all(action='DESELECT')
         obj.select_set(True)
@@ -334,6 +337,19 @@ classes = (
     PINPOINT_PT_MainPanel,
 )
 
+SCENE_PROPS = (
+    "pp_plugin_token",
+    "pp_project_code",
+    "pp_sync_note",
+    "pp_workspace_status",
+    "pp_prefix",
+    "pp_scale_axis",
+    "pp_pivot_origin",
+    "pp_ue_naming",
+    "pp_ucx_collision",
+    "pp_pbr_pack",
+)
+
 
 def register():
     bpy.types.Scene.pp_plugin_token = bpy.props.StringProperty(
@@ -377,6 +393,9 @@ def register():
 def unregister():
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
+    for prop in SCENE_PROPS:
+        if hasattr(bpy.types.Scene, prop):
+            delattr(bpy.types.Scene, prop)
 
 
 if __name__ == "__main__":
