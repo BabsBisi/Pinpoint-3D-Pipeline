@@ -14,12 +14,14 @@ CACHE_DIR = os.path.join(unreal.Paths.project_saved_dir(), "PinpointCache")
 STATE_FILE = os.path.join(CACHE_DIR, "pinpoint_ue_state.json")
 CONTENT_DEST_PATH = "/Game/Pinpoint3D"
 API_BASE_URL = "https://lovable.app"
+POLL_INTERVAL_SECONDS = 0.5
 
 os.makedirs(SYNC_DIR, exist_ok=True)
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 _processed_timestamps = {}
 _tick_handle = None
+_poll_elapsed = 0.0
 
 # Default to State A (Safe Mode) for studio workspaces; switch via set_sync_mode()
 SAFE_MODE = True
@@ -55,7 +57,7 @@ def get_ui_state():
 
 
 def verify_plugin_token(token: str):
-    """Calls POST /api/v1/verify-token and checks Free/Student monthly quota (15 exports)."""
+    """Calls POST /api/v1/verify-token and checks Free/Student monthly quota (30 syncs)."""
     state = _load_state()
     clean_token = (token or "").strip()
     state["token"] = clean_token
@@ -75,7 +77,7 @@ def verify_plugin_token(token: str):
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             if data.get("quota_exceeded"):
-                msg = "Free/Student monthly quota (15 exports) reached. Upgrade to Solo Pro."
+                msg = "Free/Student monthly quota (30 syncs) reached. Upgrade to Solo Pro."
                 unreal.log_warning(f"[Pinpoint 3D] {msg}")
                 return {"ok": False, "quota_exceeded": True, "message": msg}
             workspace = data.get("workspace", "Studio Workspace")
@@ -232,7 +234,7 @@ def pull_pending_update(asset_name: str = "") -> bool:
 
 
 def rollback_previous_version(asset_name: str = "") -> bool:
-    """1-Click Rollback: Restores cached .uasset from Saved/PinpointCache/ and refreshes viewport immediately."""
+    """1-Click Rollback: Restores cached .uasset from Saved/PinpointCache/, reloads package in RAM, and refreshes viewport."""
     state = _load_state()
     all_history = state.get("rollback_history", {})
 
@@ -260,7 +262,10 @@ def rollback_previous_version(asset_name: str = "") -> bool:
         return False
 
     shutil.copy2(cached_uasset, disk_uasset)
-    unreal.EditorAssetLibrary.load_asset(asset_full_path)
+    pkg = unreal.load_package(None, asset_full_path, unreal.LOAD_None)
+    if pkg:
+        pkg.set_dirty_flag(False)
+        unreal.EditorLoadingAndSavingUtils.reload_packages([pkg])
     unreal.EditorLevelLibrary.editor_invalidate_viewports()
 
     state["version_counters"][asset_name] = prev_ver
@@ -272,7 +277,16 @@ def rollback_previous_version(asset_name: str = "") -> bool:
 
 
 def poll_sync_directory(delta_seconds):
-    """Background editor tick listener watching ~/Pinpoint3D_Sync for new manifests."""
+    """Throttled background editor tick listener watching ~/Pinpoint3D_Sync for new manifests."""
+    global _poll_elapsed
+    _poll_elapsed += delta_seconds
+    if _poll_elapsed < POLL_INTERVAL_SECONDS:
+        return
+    _poll_elapsed = 0.0
+
+    if not os.path.exists(SYNC_DIR):
+        return
+
     try:
         for filename in os.listdir(SYNC_DIR):
             if not filename.endswith("_manifest.json"):
@@ -332,7 +346,8 @@ def poll_sync_directory(delta_seconds):
 
 
 def start_pinpoint_listener():
-    global _tick_handle, SAFE_MODE
+    global _tick_handle, SAFE_MODE, _poll_elapsed
+    _poll_elapsed = 0.0
     state = _load_state()
     SAFE_MODE = state.get("safe_mode", True)
 
@@ -369,4 +384,3 @@ def get_status_banner() -> str:
 
 if __name__ == "__main__":
     start_pinpoint_listener()
-
