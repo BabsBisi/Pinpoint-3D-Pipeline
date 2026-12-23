@@ -6,7 +6,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ---
 
-## Download & Installation (Pinponit 3D for Blender v0.3.3)
+## Download & Installation (Pinpoint 3D for Blender v0.3.3)
 
 1. Go to the **Releases** section on the right side of this repository and download **`Pinpoint3D_addon.py`** from the latest release (**v0.3.3**).
 2. Open **Blender** and go to **Edit → Preferences → Add-ons**.
