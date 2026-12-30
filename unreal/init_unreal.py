@@ -1,0 +1,2 @@
+import Pinpoint3D_UE
+Pinpoint3D_UE.start_pinpoint_listener()
