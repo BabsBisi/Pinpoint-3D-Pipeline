@@ -10,8 +10,18 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 1. Go to the **Releases** section on the right side of this repository and download **`Pinpoint3D_addon.py`** from the latest release (**v0.3.3**).
 2. Open **Blender** and go to **Edit → Preferences → Add-ons**.
-3. Click **Install...** (or **Install from Disk...** in Blender 4.2+), select **`Pinpoint3D_addon.py`**, and enable the checkbox next to **Pinpoint 3D**.
+3. Click **Install...** (or **Install from Disk...** in Blender 3.6+), select **`Pinpoint3D_addon.py`**, and enable the checkbox next to **Pinpoint 3D**.
 4. Open the 3D Viewport sidebar (`N` key) to access the **Pinpoint 3D** panel and connect your Review Hub token.
+
+## Download & Installation (Unreal Engine 5 Receiver v0.1)
+
+1. Go to the **Releases** section on the right side of this repository and download **Pinpoint3D_ue5.zip**.
+2. Extract **Pinpoint3D_ue5.zip** so you have the `Pinpoint3D_UE5` folder.
+3. Copy the `Pinpoint3D_ue5` folder into **either**:
+   - **All Projects (Global):** `C:\Program Files\Epic Games\ue_5.X\Engine\Plugins\Marketplace\` (Windows) or `/Users/Shared/Epic Games/ue_5.X/Engine/Plugins/Marketplace/` (macOS)
+   - **Single Project:** `YourUnrealProject/Plugins/`
+4. Restart Unreal Engine — the **Pinpoint 3D** menu will appear automatically in the top menu bar next to **Help**.
+
 
 ---
 
