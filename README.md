@@ -15,11 +15,11 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ## Download & Installation (Unreal Engine 5 Receiver v0.1)
 
-1. Go to the **Releases** section on the right side of this repository and download **Pinpoint3D_ue5.zip**.
-2. Extract **Pinpoint3D_ue5.zip** so you have the `Pinpoint3D_UE5` folder.
-3. Copy the `Pinpoint3D_ue5` folder into **either**:
+1. Go to the **Releases** section on the right side of this repository and download **Pinpoint3D_UE.zip**.
+2. Extract **Pinpoint3D_UE.zip** so you have the `Pinpoint3D_UE5` folder.
+3. Copy the `Pinpoint3D_UE` folder into **either**:
 
-   - **All Projects (Global):** `C:\Program Files\Epic Games\ue_5.X\Engine\Plugins\Marketplace\` (Windows) or `/Users/Shared/Epic Games/ue_5.X/Engine/Plugins/Marketplace/` (macOS)
+   - **All Projects (Global):** `C:\Program Files\Epic Games\UE.X\Engine\Plugins\Marketplace\` (Windows) or `/Users/Shared/Epic Games/UE.X/Engine/Plugins/Marketplace/` (macOS)
    - **Single Project:** `YourUnrealProject/Plugins/`
 
 4. Restart Unreal Engine — the **Pinpoint 3D** menu will appear automatically in the top menu bar next to **Help**.
@@ -30,7 +30,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 ## Repository Structure
 
 * **`/blender/Pinpoint3D_addon.py`** — **v0.3.3** Blender Add-on featuring 5-step scale/pivot/naming cleanup, convex collision hull generation (`UCX_` / engine-ready), `.FBX` + manifest export, `.GLB` web hub push, and device-ID token verification.
-* **`/unreal/Pinpoint3D_ue5.py`** — **v0.1** Unreal Engine 5 Python Receiver & Safe-Mode Hot-Reload Listener (with **Unity C#** and **Godot GDScript** receivers next on the roadmap based on users request via request studio acces beta).
+* **`/unreal/Pinpoint3D_UE.py`** — **v0.1** Unreal Engine 5 Python Receiver & Safe-Mode Hot-Reload Listener (with **Unity C#** and **Godot GDScript** receivers next on the roadmap based on users request via request studio beta acess).
 * **`/spec`** — Engine-agnostic JSON Schemas for surface-locked 3D spatial review pins and cross-DCC sync manifests.
 
 ---
