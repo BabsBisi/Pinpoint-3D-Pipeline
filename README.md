@@ -27,7 +27,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 * **Live Now:** Zero-login browser 3D spatial review hub + Blender `v0.3.3` 1-click asset prep & `.GLB`/`.FBX` export
 * **In Final Testing:** Unreal Engine 5 live viewport hot-reload & 1-click rollback receiver
-* **Next Up:** Unity (C# Editor Window) & Godot (GDScript/C# EditorPlugin) receivers + Autodesk Maya & 3ds Max exporters
+* **Released On Demand:** Unity (C# Editor Window) & Godot (GDScript/C# EditorPlugin) receivers + Autodesk Maya, 3ds Max exporters & built-in AI Integrations based on user demands via request studio beta access at orbit-pin-review.lovable.app
 
 ---
 
