@@ -7,7 +7,7 @@ Thank you for your interest in contributing to **Pinpoint 3D** by **BabsBisi Tec
 ## Repository Layout
 
 * **`/blender/Pinpoint3D_addon.py`** — Blender 3D add-on for automated asset cleanup, collision generation, and Review Hub export.
-* **`/unreal/Pinpoint3D_ue_receiver.py`** — Unreal Engine 5 Python receiver and safe-mode viewport hot-reload listener.
+* **`/unreal/Pinpoint3D_UE.py`** — Unreal Engine 5 Python receiver and safe-mode viewport hot-reload listener.
 * **`/spec/pinpoint-spatial-schema.json`** — Open JSON Schema for surface-locked 3D spatial review pins.
 * **`/spec/sync_manifest.schema.json`** — Open JSON Schema for cross-DCC to engine sync manifests.
 
