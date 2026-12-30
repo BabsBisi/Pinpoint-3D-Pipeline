@@ -16,7 +16,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 ## Download & Installation (Unreal Engine 5 Receiver v0.1)
 
 1. Go to the **Releases** section on the right side of this repository and download **Pinpoint3D_UE.zip**.
-2. Extract **Pinpoint3D_UE.zip** so you have the `Pinpoint3D_UE5` folder.
+2. Extract **Pinpoint3D_UE.zip** so you have the `Pinpoint3D_UE` folder.
 3. Copy the `Pinpoint3D_UE` folder into **either**:
 
    - **All Projects (Global):** `C:\Program Files\Epic Games\UE.X\Engine\Plugins\Marketplace\` (Windows) or `/Users/Shared/Epic Games/UE.X/Engine/Plugins/Marketplace/` (macOS)
