@@ -13,17 +13,12 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 3. Click **Install...** (or **Install from Disk...** in Blender 3.6+), select **`Pinpoint3D_addon.py`**, and enable the checkbox next to **Pinpoint 3D**.
 4. Open the 3D Viewport sidebar (`N` key) to access the **Pinpoint 3D** panel and connect your Review Hub token.
 
-## Download & Installation (Unreal Engine 5 Receiver v0.1)
+## Download & Installation (Unreal Engine Receiver v0.1)
 
-1. Go to the **Releases** section on the right side of this repository and download **Pinpoint3D_UE.zip**.
-2. Extract **Pinpoint3D_UE.zip** so you have the `Pinpoint3D_UE` folder.
-3. Copy the `Pinpoint3D_UE` folder into **either**:
-
-   - **All Projects (Global):** `C:\Program Files\Epic Games\UE.X\Engine\Plugins\Marketplace\` (Windows) or `/Users/Shared/Epic Games/UE.X/Engine/Plugins/Marketplace/` (macOS)
-   - **Single Project:** `YourUnrealProject/Plugins/`
-
-4. Restart Unreal Engine — the **Pinpoint 3D** menu will appear automatically in the top menu bar next to **Help**.
-
+1. Open the **Releases** panel on the right and download **Pinpoint3D_UE.zip**.
+2. Unzip the archive to extract the `Pinpoint3D_UE` folder.
+3. Place `Pinpoint3D_UE` inside your engine's global `Plugins/Marketplace/` directory or a specific project's `Plugins/` folder.
+4. Launch Unreal Engine — the **Pinpoint 3D** menu loads automatically in the top bar.
 
 ---
 
@@ -37,9 +32,8 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ## Roadmap
 
-* **Live Now:** Zero-login browser 3D spatial review hub + Blender `v0.3.3` 1-click asset prep & `.GLB`/`.FBX` export
-* **In Final Testing:** Unreal Engine 5 live viewport hot-reload & 1-click rollback receiver
-* **Released On Demand:** Unity (C# Editor Window) & Godot (GDScript/C# EditorPlugin) receivers + Autodesk Maya, 3ds Max exporters & built-in AI Integrations based on user demands via request studio beta access at orbit-pin-review.lovable.app
+- **Live Now:** Browser spatial review hub, Blender add-on (`v0.3.3`), and Unreal Engine hot-reload & 1-click rollback plugin (`Pinpoint3D_UE.zip`).
+- **On Demand:** Unity (`Pinpoint3D_UN`), Godot (`Pinpoint3D_GD`), and Maya/3ds Max bridges via Studio Beta requests.
 
 ---
 
