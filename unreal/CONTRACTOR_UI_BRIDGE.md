@@ -1,17 +1,17 @@
 # Pinpoint 3D — Slate C++ to Python Bridge Cheat Sheet
 
-`Pinpoint3D_ue_receiver.py` already handles all FBX/UCX imports, `.uasset` snapshotting, token verification, and `~/Pinpoint3D_Sync` polling. The C++ Editor plugin only needs to render the Slate UI, show `FSlateNotificationManager` toasts, and invoke these existing Python functions via `IPythonScriptPlugin::Get()->ExecPythonCommand(...)`.
+`Pinpoint3D_UE.py` already handles all FBX/UCX imports, `.uasset` snapshotting, token verification, and `~/Pinpoint3D_Sync` polling. The C++ Editor plugin only needs to render the Slate UI, show `FSlateNotificationManager` toasts, and invoke these existing Python functions via `IPythonScriptPlugin::Get()->ExecPythonCommand(...)`.
 
 ## 1. Startup & Shutdown
 * **On Editor Startup (`StartupModule`):**
   ```python
-  import Pinpoint3D_ue_receiver
-  Pinpoint3D_ue_receiver.start_pinpoint_listener()
+  import Pinpoint3D_UE
+  Pinpoint3D_UE.start_pinpoint_listener()
   ```
 * **On Editor Shutdown (`ShutdownModule`):**
   ```python
-  import Pinpoint3D_ue_receiver
-  Pinpoint3D_ue_receiver.stop_pinpoint_listener()
+  import Pinpoint3D_UE
+  Pinpoint3D_UE.stop_pinpoint_listener()
   ```
 
 ## 2. UI Button -> Python Function Mapping
