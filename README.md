@@ -18,8 +18,10 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 1. Go to the **Releases** section on the right side of this repository and download **Pinpoint3D_ue5.zip**.
 2. Extract **Pinpoint3D_ue5.zip** so you have the `Pinpoint3D_UE5` folder.
 3. Copy the `Pinpoint3D_ue5` folder into **either**:
+
    - **All Projects (Global):** `C:\Program Files\Epic Games\ue_5.X\Engine\Plugins\Marketplace\` (Windows) or `/Users/Shared/Epic Games/ue_5.X/Engine/Plugins/Marketplace/` (macOS)
    - **Single Project:** `YourUnrealProject/Plugins/`
+
 4. Restart Unreal Engine — the **Pinpoint 3D** menu will appear automatically in the top menu bar next to **Help**.
 
 
