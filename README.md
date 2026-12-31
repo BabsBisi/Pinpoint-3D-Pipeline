@@ -13,7 +13,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 3. Click **Install...** (or **Install from Disk...** in Blender 3.6+), select **`Pinpoint3D_addon.py`**, and enable the checkbox next to **Pinpoint 3D**.
 4. Open the 3D Viewport sidebar (`N` key) to access the **Pinpoint 3D** panel and connect your Review Hub token.
 
-## Download & Installation (Unreal Engine Receiver v0.1)
+## Download & Installation (Unreal Engine Receiver v0.2.0)
 
 1. Open the **Releases** panel on the right and download **Pinpoint3D_UE.zip**.
 2. Unzip the archive to extract the `Pinpoint3D_UE` folder.
