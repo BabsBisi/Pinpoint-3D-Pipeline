@@ -210,7 +210,7 @@ def import_or_hot_reload_fbx(
     options.import_materials = True
     options.automated_import_should_detect_type = True
     options.static_mesh_import_data.convert_scene = True
-    options.static_mesh_import_data.import_rotation = unreal.Rotator(0.0, 0.0, 90.0)
+    options.static_mesh_import_data.import_rotation = unreal.Rotator(0.0, 0.0, -90.0)
     options.static_mesh_import_data.import_uniform_scale = 0.01
     options.static_mesh_import_data.combine_meshes = False
     options.static_mesh_import_data.auto_generate_collision = not has_ucx
@@ -480,6 +480,7 @@ def poll_sync_directory(delta_seconds):
                     "received_at": datetime.now().strftime("%H:%M")
                 }
                 _save_state(state)
+                register_pinpoint_menu()
                 unreal.log(
                     f"[Pinpoint 3D] Safe Mode Ready: {asset_name} ({proj_code}) v{next_ver} — "
                     f"Open Pinpoint 3D Menu to Pull."
@@ -492,6 +493,7 @@ def poll_sync_directory(delta_seconds):
                     data["status"] = "INGESTED_IN_UE"
                     with open(manifest_path, "w", encoding="utf-8") as f:
                         json.dump(data, f, indent=2)
+                    register_pinpoint_menu()
     except Exception as e:
         unreal.log_error(f"[Pinpoint 3D] Sync listener error: {e}")
 
@@ -564,26 +566,49 @@ def open_pinpoint_ui_panel():
 
 
 def register_pinpoint_menu():
-    """Adds a native 'Pinpoint 3D' menu to the Unreal Engine 5.5.4 main top menu bar."""
+    """Adds a native 'Pinpoint 3D' menu with live checkmarks & dynamic labels."""
     menus = unreal.ToolMenus.get()
     main_menu = menus.find_menu("LevelEditor.MainMenu")
     if not main_menu:
         return
+
+    # Clear old entries so rebuilding updates labels & checkmarks cleanly
+    menus.unregister_owner_by_name("Pinpoint3D")
 
     sub_menu = main_menu.add_sub_menu(
         owner="Pinpoint3D",
         section_name="Window",
         name="Pinpoint3DMenu",
         label="Pinpoint 3D",
-        tool_tip="BabsBisi Tech — Pinpoint 3D Spatial Review & Live Sync Receiver"
+        tool_tip="BabsBisi Tech — Pinpoint 3D Spatial Review & Live Sync Receiver",
     )
+
+    state = _load_state()
+    is_safe = state.get("safe_mode", True)
+    pending = state.get("pending_updates", {})
+    synced = state.get("last_synced", {})
+
+    safe_label = f"{'✓ ' if is_safe else '    '}Mode: Safe Mode (Notify & Click to Pull)"
+    live_label = f"{'✓ ' if not is_safe else '    '}Mode: Live Auto-Sync (Instant Hot-Reload)"
+
+    if pending:
+        info = next(iter(pending.values()))
+        pull_label = f"Action: Pull Pending Update ({info['asset_name']} v{info['new_ver']} Ready)"
+    else:
+        pull_label = "Action: Pull Pending Update (Up to Date)"
+
+    if synced:
+        info = list(synced.values())[-1]
+        rollback_label = f"Action: <- 1-Click Rollback Previous Version (v{info['prev_ver']})"
+    else:
+        rollback_label = "Action: <- 1-Click Rollback (No History)"
 
     entries = [
         ("OpenStatusPanel", "Open Receiver Status / Pull Update", "open_pinpoint_ui_panel()"),
-        ("ModeSafe", "Mode: Safe Mode (Notify & Click to Pull)", "set_sync_mode(True)"),
-        ("ModeLive", "Mode: Live Auto-Sync (Instant Hot-Reload)", "set_sync_mode(False)"),
-        ("PullNow", "Action: Pull Pending Update Now", "pull_pending_update()"),
-        ("RollbackNow", "Action: <- 1-Click Rollback Previous Version", "rollback_previous_version()"),
+        ("ModeSafe", safe_label, "set_sync_mode(True); Pinpoint3D_UE.register_pinpoint_menu()"),
+        ("ModeLive", live_label, "set_sync_mode(False); Pinpoint3D_UE.register_pinpoint_menu()"),
+        ("PullNow", pull_label, "pull_pending_update(); Pinpoint3D_UE.register_pinpoint_menu()"),
+        ("RollbackNow", rollback_label, "rollback_previous_version(); Pinpoint3D_UE.register_pinpoint_menu()"),
     ]
 
     for name, label, cmd in entries:
