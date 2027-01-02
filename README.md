@@ -32,7 +32,7 @@ Universal 3D asset preparation, automated collision/pivot normalization, live vi
 
 ## Roadmap
 
-- **Live Now:** Browser spatial review hub, Blender add-on (`v0.3.3`), and Unreal Engine hot-reload & 1-click rollback plugin (`Pinpoint3D_UE.zip`).
+- **Live Now:** Browser spatial review hub, Blender add-on (`v0.3.3`), and Unreal Engine hot-reload & 1-click rollback plugin (v0.2.0) (`Pinpoint3D_UE.zip`).
 - **On Demand:** Unity (`Pinpoint3D_UN`), Godot (`Pinpoint3D_GD`), and Maya/3ds Max bridges via Studio Beta requests.
 
 ---
