@@ -275,7 +275,7 @@ class PINPOINT_OT_SyncUE(bpy.types.Operator):
 class PINPOINT_OT_PushHub(bpy.types.Operator):
     bl_idname = "pinpoint.push_hub"
     bl_label = "Push to Pinpoint 3D Review Hub"
-    bl_description = "Export .GLB and open Pinpoint 3D web review hub"
+    bl_description = "Export .GLB, copy path, open sync folder, and launch Pinpoint 3D web review hub"
 
     def execute(self, context):
         scene = context.scene
@@ -299,8 +299,22 @@ class PINPOINT_OT_PushHub(bpy.types.Operator):
             export_apply=True,
         )
 
+        # Copy .glb path to clipboard & open sync folder so browser upload takes 1 second
+        context.window_manager.clipboard = glb_path
+        try:
+            if platform.system() == "Windows":
+                os.startfile(sync_dir)
+            elif platform.system() == "Darwin":
+                import subprocess
+                subprocess.Popen(["open", sync_dir])
+            else:
+                import subprocess
+                subprocess.Popen(["xdg-open", sync_dir])
+        except Exception:
+            pass
+
         webbrowser.open(REVIEW_URL)
-        self.report({'INFO'}, f"Exported [{project_code}] {obj.name}.glb & opened Pinpoint 3D Hub")
+        self.report({'INFO'}, f"Exported {obj.name}.glb (Path copied — drop into Pinpoint 3D Hub)")
         return {'FINISHED'}
 
 
@@ -422,4 +436,3 @@ def unregister():
 
 if __name__ == "__main__":
     register()
-
